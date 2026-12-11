@@ -490,6 +490,28 @@ a.ptag-buy:hover{border-color:var(--moss)}
 .nfcrow{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:.55rem 0}
 .nfcrow div{display:flex;flex-direction:column;min-width:0}
 .nfcrow .note{overflow:hidden;text-overflow:ellipsis}
+.nfccare{width:100%;margin-top:14px;background:rgba(244,239,228,.07);border:1.5px solid #4F4E25;border-radius:22px;padding:16px;text-align:left;display:flex;flex-direction:column;gap:10px}
+.nfccare h2{font:700 1.15rem Poppins,sans-serif;margin:0;color:#F4EFE4}
+.nfccare h3{font:600 .8rem "JetBrains Mono",monospace;letter-spacing:.1em;color:#C9C6A0;margin:6px 0 0}
+.nfctask{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.22);border-left:5px solid #6B6A3A}
+.nfctask div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.nfctask span{font-size:.82rem;color:#C9C6A0}
+.nfctask em{font:700 .7rem Poppins,sans-serif;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;font-style:normal;color:#C9C6A0}
+.nfctask.st-late{border-left-color:#E0785A}.nfctask.st-late em{color:#F09A7E}
+.nfctask.st-today{border-left-color:#EECD35}.nfctask.st-today em{color:#EECD35}
+.nfctask.st-ok{border-left-color:#8DB86B}.nfctask.st-ok em{color:#A9D08A}
+.nfclogs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nfclogs button{background:#EECD35;color:#373713;border:0;border-radius:14px;padding:.8rem .5rem;font:700 1rem Poppins,sans-serif;cursor:pointer}
+.nfclogs button:last-child:nth-child(odd){grid-column:1/-1}
+.nfcform{display:flex;flex-direction:column;gap:8px;background:rgba(0,0,0,.25);border-radius:14px;padding:12px}
+.nfcform label{font-size:.85rem;color:#C9C6A0;display:flex;flex-direction:column;gap:4px}
+.nfcform input,.nfcform select{font-size:1rem;padding:.65rem .7rem;border-radius:10px;border:1.5px solid #6B6A3A;background:#F4EFE4;color:#23220F}
+.nfcform .row{display:flex;gap:8px}
+.nfcform .row button{flex:1;border-radius:12px;padding:.75rem;font:700 1rem Poppins,sans-serif;border:0;cursor:pointer}
+.nfcform .ok{background:#EECD35;color:#373713}.nfcform .no{background:transparent;color:#F4EFE4;border:1.5px solid #6B6A3A!important}
+.nfchist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.nfchist li{display:flex;gap:10px;padding:.45rem 0;border-bottom:1px solid #4F4E25;font-size:.92rem}
+.nfchist li span:first-child{color:#C9C6A0;min-width:92px}
 </style>
 <script type="application/json" id="rp-data">{"settings":{"whatsapp":"8124661781","ciudad":"Nuevo León (MTY)","instagram":"reppet_s","semarnat":"09/K2-1157/09/26"},"stock":[]}</script>
 <div id="app"></div>
@@ -2771,35 +2793,69 @@ function nfcAll(){
       (rows.length?rows.map(function(x){var g=GUIDES[x.especie];return '<div class="nfcrow"><div><b>'+esc(x.nombre||"Sin nombre")+'</b><span class="note">'+esc(x.dueno||x.correo||"Sin dueño")+(g?' · '+esc(g.nombre):'')+'</span></div><button class="mini" data-nfccopy="'+esc(nfcLink(x.public_id))+'">Copiar link</button></div>'}).join(""):'<p class="note">Todavía nadie ha registrado mascotas con su cuenta.</p>'));
   }).catch(function(){nfcModal(title+'<p class="errmsg">No se pudieron cargar los links.</p>')});
 }
+var nfcSt=null;
+function nfcShell(inner){return '<div class="nfccard"><span class="logo logo-full" role="img" aria-label="Reppets"></span>'+inner+'</div>'}
+function nfcMsg(h,p,btn){return nfcShell('<p class="nfctag">CREDENCIAL DE MASCOTA</p><h1 style="font-size:1.8rem">'+h+'</h1><p class="fam">'+p+'</p><button class="btn nfcsite" data-nfcpubclose>Ir a la página de Reppets</button>')}
+function nfcRpc(fn,body){return fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+function nfcLogForm(t){
+  var f=t==="peso"?'<label>Peso en gramos<input id="nVal" type="number" min="0" step="0.1" inputmode="decimal"></label>'
+    :t==="muda"?'<label>¿Cómo fue?<select id="nVal"><option>Completa</option><option>Incompleta</option></select></label>'
+    :t==="comida"?'<label>Qué comió (opcional)<input id="nVal" placeholder="Ej. 5 grillos" maxlength="60"></label>'
+    :'<label>Nota (opcional)<input id="nVal" maxlength="60"></label>';
+  return '<div class="nfcform"><b>'+LOGT[t][0]+'</b><label>Fecha<input type="date" id="nDate" value="'+todayISO()+'" max="'+todayISO()+'"></label>'+f+'<div class="row"><button class="ok" data-nlogsave="'+t+'">Guardar</button><button class="no" data-nlogcancel>Cancelar</button></div></div>';
+}
+function nfcCare(pet){
+  if(!CAL[pet.especie])return '';
+  var tasks=[];try{tasks=petTasks(pet)}catch(e){}
+  var tk=tasks.map(function(x){var lab=x.st==="nodata"?"Sin registro":x.st==="late"?"Atrasado "+(-x.days)+(x.days===-1?" día":" días"):x.st==="today"?"Hoy":"En "+x.days+(x.days===1?" día":" días");
+    return '<div class="nfctask st-'+x.st+'"><div><b>'+x.k+'</b><span>'+(x.due?fmtDate(x.due)+' · ':'')+x.hint+'</span></div><em>'+lab+'</em></div>'}).join("");
+  var noU=CAL[pet.especie].noUvb||pet.uvbMeses===0;
+  var btns=nfcSt.form?nfcLogForm(nfcSt.form):'<div class="nfclogs">'+Object.keys(LOGT).filter(function(t){return !(t==="uvb"&&noU)}).map(function(t){return '<button data-nlog="'+t+'">'+LOGT[t][0]+'</button>'}).join("")+'</div>';
+  var logs=(pet.logs||[]).slice().sort(function(a,b){return a.fecha<b.fecha?1:-1}).slice(0,8);
+  var hist=logs.length?'<h3>ÚLTIMOS REGISTROS</h3><ul class="nfchist">'+logs.map(function(x){return '<li><span>'+fmtDate(x.fecha)+'</span><span><b>'+(LOGT[x.t]?LOGT[x.t][0]:esc(x.t))+'</b>'+(x.valor?' · '+esc(x.valor)+(x.t==="peso"?" g":""):'')+'</span></li>'}).join("")+'</ul>':'';
+  return '<section class="nfccare"><h2>Registro de cuidados</h2>'+btns+(tk?'<h3>PRÓXIMOS CUIDADOS</h3>'+tk:'')+hist+'</section>';
+}
+function nfcRender(){
+  var ov=document.getElementById("nfcPub");if(!ov||!nfcSt)return;var p=nfcSt.pet;
+  var g=GUIDES[p.especie]||{nombre:"",sci:""};
+  var pic=p.foto?'<img src="'+esc(p.foto)+'" alt="Foto de '+esc(p.nombre)+'">':(GUIDES[p.especie]?speciesScene(p.especie,"Ilustración de "+g.nombre):'');
+  var chips=[p.sexo,p.morfo,petAgeText(p.nacimiento)].filter(Boolean);
+  var msg="Hola Reppets, encontré a "+p.nombre+" ("+(g.nombre||"reptil")+") y toqué su tarjeta NFC. ¿Me ayudan a avisarle a su dueño?";
+  ov.innerHTML=nfcShell('<p class="nfctag">CREDENCIAL DE MASCOTA</p>'+
+    '<div class="nfcphoto">'+pic+'<span class="nfcseal">REPPETS<small>FAMILY</small></span></div>'+
+    '<h1>'+esc(p.nombre)+'</h1>'+(g.nombre?'<div class="sp">'+esc(g.nombre)+'</div><div class="sci">'+esc(g.sci.split(" (")[0])+'</div>':'')+
+    (chips.length?'<div class="nfcchips">'+chips.map(function(c){return '<span>'+esc(c)+'</span>'}).join("")+'</div>':'')+
+    (p.frase?'<p class="frase">“'+esc(p.frase)+'”</p>':'')+
+    (p.dueno?'<p class="fam">Familia de '+esc(p.dueno)+'</p>':'')+
+    nfcCare(p)+
+    '<a class="btn nfcfound" style="margin-top:10px" target="_blank" rel="noopener" href="'+esc(contactUrl(msg))+'" data-msg="'+esc(msg)+'">¿Lo encontraste? Avísanos</a>'+
+    '<button class="btn nfcsite" data-nfcpubclose>Ir a la página de Reppets</button>'+
+    '<p class="foot">Mascota registrada en Reppets</p>');
+}
+function nfcSave(t,btn){
+  var val=$("#nVal")?String($("#nVal").value).trim():"",fecha=($("#nDate")&&$("#nDate").value)||todayISO();
+  if(t==="peso"&&!(+val>0)){toast("Escriba el peso en gramos");return}
+  btn.disabled=true;btn.textContent="Guardando…";
+  nfcRpc("add_pet_log",{pid:nfcSt.code,t:t,fecha:fecha,valor:val}).then(function(d){
+    if(!d)throw new Error("vacío");var du=nfcSt.pet.dueno;d.dueno=du;nfcSt.pet=d;nfcSt.form=null;nfcRender();toast(LOGT[t][0]+": registro guardado");
+  }).catch(function(){btn.disabled=false;btn.textContent="Guardar";toast("No se pudo guardar. Revise su internet e intente de nuevo")});
+}
 function nfcPublic(code){
   var ov=document.createElement("div");ov.id="nfcPub";ov.className="nfcpub";
-  var shell=function(inner){return '<div class="nfccard"><span class="logo logo-full" role="img" aria-label="Reppets"></span>'+inner+'</div>'};
-  ov.innerHTML=shell('<p class="nfctag">CARGANDO…</p>');
+  ov.innerHTML=nfcShell('<p class="nfctag">CARGANDO…</p>');
   document.body.appendChild(ov);document.documentElement.style.overflow="hidden";
-  fetch(SB_URL+"/rest/v1/rpc/get_public_pet",{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({pid:code})})
-  .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
-  .then(function(p){
-    if(!p||!p.nombre){ov.innerHTML=shell('<p class="nfctag">CREDENCIAL DE MASCOTA</p><h1 style="font-size:1.8rem">No encontramos esta credencial</h1><p class="fam">Puede que la mascota se haya borrado de la cuenta de su dueño.</p><button class="btn nfcsite" data-nfcpubclose>Ir a la página de Reppets</button>');return}
-    var g=GUIDES[p.especie]||{nombre:"",sci:""};
-    var pic=p.foto?'<img src="'+esc(p.foto)+'" alt="Foto de '+esc(p.nombre)+'">':(GUIDES[p.especie]?speciesScene(p.especie,"Ilustración de "+g.nombre):'');
-    var chips=[p.sexo,p.morfo,petAgeText(p.nacimiento)].filter(Boolean);
-    var msg="Hola Reppets, encontré a "+p.nombre+" ("+(g.nombre||"reptil")+") y toqué su tarjeta NFC. ¿Me ayudan a avisarle a su dueño?";
-    document.title=p.nombre+" · Reppets";
-    ov.innerHTML=shell('<p class="nfctag">CREDENCIAL DE MASCOTA</p>'+
-      '<div class="nfcphoto">'+pic+'<span class="nfcseal">REPPETS<small>FAMILY</small></span></div>'+
-      '<h1>'+esc(p.nombre)+'</h1>'+(g.nombre?'<div class="sp">'+esc(g.nombre)+'</div><div class="sci">'+esc(g.sci.split(" (")[0])+'</div>':'')+
-      (chips.length?'<div class="nfcchips">'+chips.map(function(c){return '<span>'+esc(c)+'</span>'}).join("")+'</div>':'')+
-      (p.frase?'<p class="frase">“'+esc(p.frase)+'”</p>':'')+
-      (p.dueno?'<p class="fam">Familia de '+esc(p.dueno)+'</p>':'')+
-      '<a class="btn nfcfound" target="_blank" rel="noopener" href="'+esc(contactUrl(msg))+'" data-msg="'+esc(msg)+'">¿Lo encontraste? Avísanos</a>'+
-      '<button class="btn nfcsite" data-nfcpubclose>Ir a la página de Reppets</button>'+
-      '<p class="foot">Mascota registrada en Reppets</p>');
-  }).catch(function(){ov.innerHTML=shell('<p class="nfctag">CREDENCIAL DE MASCOTA</p><h1 style="font-size:1.8rem">No pudimos cargar la credencial</h1><p class="fam">Revisa tu internet y vuelve a acercar la tarjeta.</p><button class="btn nfcsite" data-nfcpubclose>Ir a la página de Reppets</button>')});
+  nfcRpc("get_public_pet",{pid:code}).then(function(p){
+    if(!p||!p.nombre){ov.innerHTML=nfcMsg("No encontramos esta credencial","Puede que la mascota se haya borrado de la cuenta de su dueño.");return}
+    nfcSt={code:code,pet:p,form:null};document.title=p.nombre+" · Reppets";nfcRender();
+  }).catch(function(){ov.innerHTML=nfcMsg("No pudimos cargar la credencial","Revisa tu internet y vuelve a acercar la tarjeta.")});
 }
 document.addEventListener("click",function(e){
   var t=e.target,b;if(!t||!t.closest)return;
   if(t.closest("[data-petnfc]")){petNfc(curPet());return}
   if(t.closest("[data-nfcall]")){nfcAll();return}
+  if((b=t.closest("[data-nlog]"))){nfcSt.form=b.getAttribute("data-nlog");nfcRender();var nf=document.querySelector(".nfcform");if(nf)nf.scrollIntoView({block:"center",behavior:"smooth"});return}
+  if(t.closest("[data-nlogcancel]")){nfcSt.form=null;nfcRender();return}
+  if((b=t.closest("[data-nlogsave]"))){nfcSave(b.getAttribute("data-nlogsave"),b);return}
   if((b=t.closest("[data-nfccopy]"))){copyText(b.getAttribute("data-nfccopy"),"Link copiado. Grábelo en la tarjeta con NFC Tools");return}
   if(t.closest("[data-nfcclose]")){var o=document.getElementById("nfcBox");if(o)o.remove();return}
   if(t.closest("[data-nfcpubclose]")){var p=document.getElementById("nfcPub");if(p)p.remove();document.documentElement.style.overflow="";try{history.replaceState(null,"",location.pathname)}catch(er){}return}
@@ -2808,6 +2864,8 @@ document.addEventListener("click",function(e){
   var code=null;try{code=new URLSearchParams(location.search).get("m")}catch(e){}
   if(code&&!IN_CLAUDE)nfcPublic(code);
 })();
+/* Al volver a la app, traer lo que se registró desde la tarjeta NFC */
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&!document.getElementById("nfcPub")&&gv.sb&&gv.session)pullPets()});
 })();
 </script>
 
